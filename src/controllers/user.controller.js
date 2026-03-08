@@ -1,5 +1,5 @@
-import User from '../models/User.js';
 import { generateToken } from '../utils/jwt.utils.js';
+import userRepository from '../repositories/user.repository.js';
 
 // Crear un nuevo usuario
 export const createUser = async (req, res) => {
@@ -15,7 +15,7 @@ export const createUser = async (req, res) => {
     }
     
     // Verificar si el usuario ya existe
-    const existingUser = await User.findOne({ email: email.toLowerCase() });
+    const existingUser = await userRepository.getUserByEmail(email);
     if (existingUser) {
       return res.status(400).json({
         status: 'error',
@@ -24,16 +24,14 @@ export const createUser = async (req, res) => {
     }
     
     // Crear nuevo usuario (la contraseña se encripta automáticamente en el pre-save hook)
-    const newUser = new User({
+    const newUser = await userRepository.createUser({
       first_name,
       last_name,
-      email: email.toLowerCase(),
+      email,
       age,
       password, // Se encriptará automáticamente
       role: role || 'user'
     });
-    
-    await newUser.save();
     
     // Generar token JWT
     const token = generateToken(newUser);
@@ -58,7 +56,7 @@ export const createUser = async (req, res) => {
 // Obtener todos los usuarios (solo admin)
 export const getAllUsers = async (req, res) => {
   try {
-    const users = await User.find().select('-password').populate('cart');
+    const users = await userRepository.getAllUsersWithCart();
     
     res.status(200).json({
       status: 'success',
@@ -81,7 +79,7 @@ export const getUserById = async (req, res) => {
   try {
     const { id } = req.params;
     
-    const user = await User.findById(id).select('-password').populate('cart');
+    const user = await userRepository.getUserByIdWithCart(id);
     
     if (!user) {
       return res.status(404).json({
@@ -111,7 +109,7 @@ export const updateUser = async (req, res) => {
     const { id } = req.params;
     const { first_name, last_name, email, age, password, role, cart } = req.body;
     
-    const user = await User.findById(id);
+    const user = await userRepository.getUserById(id);
     
     if (!user) {
       return res.status(404).json({
@@ -125,7 +123,7 @@ export const updateUser = async (req, res) => {
     if (last_name) user.last_name = last_name;
     if (email) {
       // Verificar si el nuevo email ya existe
-      const existingUser = await User.findOne({ email: email.toLowerCase() });
+      const existingUser = await userRepository.getUserByEmail(email);
       if (existingUser && existingUser._id.toString() !== id) {
         return res.status(400).json({
           status: 'error',
@@ -139,7 +137,7 @@ export const updateUser = async (req, res) => {
     if (role && req.user.role === 'admin') user.role = role;
     if (cart !== undefined) user.cart = cart;
     
-    await user.save();
+    await userRepository.saveUser(user);
     
     res.status(200).json({
       status: 'success',
@@ -162,7 +160,7 @@ export const deleteUser = async (req, res) => {
   try {
     const { id } = req.params;
     
-    const user = await User.findByIdAndDelete(id);
+    const user = await userRepository.deleteUser(id);
     
     if (!user) {
       return res.status(404).json({

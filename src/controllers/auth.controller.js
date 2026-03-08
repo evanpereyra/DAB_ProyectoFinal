@@ -1,5 +1,9 @@
 import passport from 'passport';
+import crypto from 'crypto';
 import { generateToken } from '../utils/jwt.utils.js';
+import userRepository from '../repositories/user.repository.js';
+import { userToPublicDTO } from '../dto/user.dto.js';
+import { sendPasswordResetEmail } from '../config/mailer.js';
 
 // Login de usuario
 export const login = (req, res, next) => {
@@ -60,10 +64,12 @@ export const getCurrentUser = (req, res) => {
       });
     }
     
+    const userDTO = userToPublicDTO(req.user);
+    
     res.status(200).json({
       status: 'success',
       data: {
-        user: req.user.toJSON()
+        user: userDTO
       }
     });
   } catch (error) {
@@ -74,4 +80,99 @@ export const getCurrentUser = (req, res) => {
     });
   }
 };
+
+// Solicitar recuperación de contraseña
+export const forgotPassword = async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'El email es requerido'
+      });
+    }
+
+    const user = await userRepository.getUserByEmail(email);
+
+    // Para no filtrar si un email existe o no, devolvemos siempre éxito
+    if (!user) {
+      return res.status(200).json({
+        status: 'success',
+        message: 'Si el email existe, se enviará un enlace de recuperación'
+      });
+    }
+
+    const token = crypto.randomBytes(32).toString('hex');
+    user.resetPasswordToken = token;
+    user.resetPasswordExpires = new Date(Date.now() + 60 * 60 * 1000); // 1 hora
+
+    await userRepository.saveUser(user);
+    await sendPasswordResetEmail(user, token);
+
+    res.status(200).json({
+      status: 'success',
+      message: 'Si el email existe, se enviará un enlace de recuperación'
+    });
+  } catch (error) {
+    res.status(500).json({
+      status: 'error',
+      message: 'Error al solicitar recuperación de contraseña',
+      error: error.message
+    });
+  }
+};
+
+// Restablecer contraseña usando token
+export const resetPassword = async (req, res) => {
+  try {
+    const { token, password } = req.body;
+
+    if (!token || !password) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'Token y nueva contraseña son requeridos'
+      });
+    }
+
+    const user = await userRepository.getUserByResetToken(token);
+
+    if (
+      !user ||
+      !user.resetPasswordExpires ||
+      user.resetPasswordExpires.getTime() < Date.now()
+    ) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'El enlace de recuperación es inválido o ha expirado'
+      });
+    }
+
+    // Evitar que la nueva contraseña sea igual a la anterior
+    if (user.comparePassword(password)) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'La nueva contraseña no puede ser igual a la anterior'
+      });
+    }
+
+    user.password = password; // Se encriptará en el pre-save
+    user.resetPasswordToken = null;
+    user.resetPasswordExpires = null;
+
+    await userRepository.saveUser(user);
+
+    res.status(200).json({
+      status: 'success',
+      message: 'Contraseña restablecida correctamente'
+    });
+  } catch (error) {
+    res.status(500).json({
+      status: 'error',
+      message: 'Error al restablecer contraseña',
+      error: error.message
+    });
+  }
+};
+
 

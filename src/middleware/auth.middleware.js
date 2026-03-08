@@ -24,6 +24,10 @@ export const authorize = (...roles) => {
   };
 };
 
+// Atajos de autorización comunes
+export const requireAdmin = authorize('admin');
+export const requireUser = authorize('user');
+
 // Middleware para verificar si el usuario es el propietario o admin
 export const isOwnerOrAdmin = (req, res, next) => {
   if (!req.user) {

@@ -5,6 +5,8 @@ import connectDB from './config/database.js';
 import passport from './config/passport.config.js';
 import userRoutes from './routes/user.routes.js';
 import sessionRoutes from './routes/session.routes.js';
+import productRoutes from './routes/product.routes.js';
+import cartRoutes from './routes/cart.routes.js';
 
 // Cargar variables de entorno
 dotenv.config();
@@ -24,6 +26,8 @@ app.use(passport.initialize());
 // Rutas
 app.use('/api/users', userRoutes);
 app.use('/api/sessions', sessionRoutes);
+app.use('/api/products', productRoutes);
+app.use('/api/carts', cartRoutes);
 
 // Ruta de prueba
 app.get('/', (req, res) => {
@@ -32,7 +36,9 @@ app.get('/', (req, res) => {
     message: 'API de Ecommerce funcionando',
     endpoints: {
       users: '/api/users',
-      sessions: '/api/sessions'
+      sessions: '/api/sessions',
+      products: '/api/products',
+      carts: '/api/carts'
     }
   });
 });

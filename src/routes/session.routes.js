@@ -1,5 +1,11 @@
 import express from 'express';
-import { login, logout, getCurrentUser } from '../controllers/auth.controller.js';
+import {
+  login,
+  logout,
+  getCurrentUser,
+  forgotPassword,
+  resetPassword
+} from '../controllers/auth.controller.js';
 import { authenticateJWT } from '../middleware/auth.middleware.js';
 
 const router = express.Router();
@@ -12,6 +18,10 @@ router.post('/logout', authenticateJWT, logout);
 
 // Ruta para obtener usuario actual (validado por JWT)
 router.get('/current', authenticateJWT, getCurrentUser);
+
+// Recuperación de contraseña
+router.post('/forgot-password', forgotPassword);
+router.post('/reset-password', resetPassword);
 
 export default router;
 
